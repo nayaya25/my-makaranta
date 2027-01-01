@@ -10,6 +10,7 @@ import {
   IsString,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 
@@ -154,9 +155,16 @@ export class ScoreItemDto {
   @IsNotEmpty()
   assessmentTypeId!: string;
 
+  /** null clears the score. */
+  @ValidateIf((o: ScoreItemDto) => o.value !== null)
   @IsInt()
   @Min(0)
-  value!: number;
+  value!: number | null;
+
+  /** The score the teacher last saw (null = blank). When sent, a score changed since is not overwritten. */
+  @IsOptional()
+  @IsInt()
+  base?: number | null;
 }
 
 export class SaveScoresDto {

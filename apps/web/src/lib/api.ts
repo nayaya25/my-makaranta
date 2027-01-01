@@ -1129,13 +1129,20 @@ export const api = {
     authedRequest<Gradebook>(
       `/v1/assessment/scores?classId=${classId}&subjectId=${subjectId}&termId=${termId}`,
     ),
+  getMyGradebooks: () =>
+    authedRequest<Array<{ classId: string; subjectId: string; termId: string; gradebook: Gradebook }>>(
+      "/v1/assessment/scores/mine",
+    ),
   saveScores: (body: {
     classId: string;
     subjectId: string;
     termId: string;
-    scores: Array<{ studentId: string; assessmentTypeId: string; value: number }>;
+    scores: Array<{ studentId: string; assessmentTypeId: string; value: number | null; base?: number | null }>;
   }) =>
-    authedRequest<{ saved: number }>("/v1/assessment/scores", {
+    authedRequest<{
+      saved: number;
+      conflicts?: Array<{ studentId: string; assessmentTypeId: string; current: number | null }>;
+    }>("/v1/assessment/scores", {
       method: "POST",
       body: JSON.stringify(body),
     }),

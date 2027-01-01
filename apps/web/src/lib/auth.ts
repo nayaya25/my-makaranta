@@ -3,8 +3,8 @@ import type { AuthUser } from "./api";
 const TOKEN_KEY = "mm.token";
 const USER_KEY = "mm.user";
 const PERMISSIONS_KEY = "mm.permissions";
-/** Day the class lists were last saved. Reset per login, as phones are shared between teachers. */
-export const REGISTERS_SAVED_KEY = "mm.registersSaved";
+/** Day each download last finished. Reset per login, as phones are shared between teachers. */
+export const DOWNLOADED_KEYS = { registers: "mm.registersSaved", gradebooks: "mm.gradebooksSaved" };
 
 /** A context switch issues a token for another school, so the token decides which school is active. */
 function tokenSchool(token: string): string | null {
@@ -20,7 +20,7 @@ function tokenSchool(token: string): string | null {
 export const session = {
   save(token: string, user: AuthUser) {
     localStorage.removeItem(PERMISSIONS_KEY);
-    localStorage.removeItem(REGISTERS_SAVED_KEY);
+    Object.values(DOWNLOADED_KEYS).forEach((k) => localStorage.removeItem(k));
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify({ ...user, schoolId: tokenSchool(token) ?? user.schoolId }));
   },

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { deleteDB } from "idb";
 import { DB_NAME } from "./db";
-import { enqueueMark } from "./queue";
+import { queueMark } from "./attendance";
 import { useOfflineSync } from "./useOfflineSync";
 import { session } from "@/lib/auth";
 
@@ -19,7 +19,7 @@ beforeEach(async () => {
 
 describe("useOfflineSync", () => {
   it("exposes the current sync snapshot and reflects pending marks", async () => {
-    await enqueueMark({ classId: "c1", date: "2026-06-14", studentId: "s1", status: "PRESENT" });
+    await queueMark({ classId: "c1", date: "2026-06-14", studentId: "s1", status: "PRESENT" });
     const { result } = renderHook(() => useOfflineSync());
     await waitFor(() => expect(result.current.pendingCount).toBeGreaterThanOrEqual(0));
     expect(result.current).toHaveProperty("online");

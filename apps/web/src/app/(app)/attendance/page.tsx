@@ -16,20 +16,13 @@ import {
 import {
   api,
   ApiError,
-  type AttendanceDay,
   type AttendanceStatus,
   type Class,
 } from "@/lib/api";
 import { syncer } from "@/lib/offline/syncer";
 import { useOfflineSync } from "@/lib/offline/useOfflineSync";
-import {
-  cacheRoster,
-  getCachedRoster,
-  cacheClasses,
-  getCachedClasses,
-} from "@/lib/offline/roster-cache";
-import { overlayQueuedMarks } from "@/lib/offline/overlay";
-import { getQueuedMarks } from "@/lib/offline/queue";
+import { loadRegister, queueMark } from "@/lib/offline/attendance";
+import { readThrough } from "@/lib/offline/reads";
 import { CalendarCheck, CheckCheck } from "lucide-react";
 
 type StatusOrNull = AttendanceStatus | null;
@@ -102,19 +95,12 @@ export default function AttendancePage() {
   const sync = useOfflineSync();
 
   useEffect(() => {
-    api.listClasses()
-      .then((cs) => {
-        void cacheClasses(cs);
-        setClasses(cs);
-        if (cs[0]) setSelectedClassId(cs[0].id);
+    readThrough("classes", api.listClasses)
+      .then(({ data }) => {
+        setClasses(data);
+        if (data[0]) setSelectedClassId(data[0].id);
       })
-      .catch(async () => {
-        const cached = await getCachedClasses();
-        if (cached) {
-          setClasses(cached);
-          if (cached[0]) setSelectedClassId(cached[0].id);
-        }
-      })
+      .catch(() => {})
       .finally(() => setClassesLoading(false));
   }, []);
 
@@ -123,34 +109,12 @@ export default function AttendancePage() {
     setGridLoading(true);
     setGridError(null);
 
-    const render = async (students: AttendanceDay["students"]) => {
-      const queued = await getQueuedMarks();
-      const forDay = queued.filter((q) => q.classId === classId && q.date === date);
-      const overlaid = overlayQueuedMarks(students, forDay);
-      applyRecords(
-        overlaid.map((s) => ({
-          studentId: s.studentId,
-          firstName: s.firstName,
-          lastName: s.lastName,
-          photoUrl: s.photoUrl,
-          status: s.status,
-        })),
-      );
-    };
-
     try {
-      const data = await api.getClassAttendance(classId, date);
-      void cacheRoster(classId, data);
-      setFromSavedList(false);
-      await render(data.students);
+      const { data, saved } = await loadRegister(classId, date);
+      setFromSavedList(saved);
+      applyRecords(data.students);
     } catch (err) {
-      const cached = await getCachedRoster(classId, date);
-      if (cached) {
-        setFromSavedList(true);
-        await render(cached.students);
-      } else {
-        setGridError(err instanceof ApiError ? err.message : "Could not load attendance.");
-      }
+      setGridError(err instanceof ApiError ? err.message : "Could not load attendance.");
     } finally {
       setGridLoading(false);
     }
@@ -161,19 +125,16 @@ export default function AttendancePage() {
   }, [selectedClassId, selectedDate, loadAttendance, sync.superseded]); // superseded: show the newer marks
 
   function persist(changed: LocalRecord[]) {
-    for (const r of changed) {
-      if (r.status !== null) {
-        void syncer
-          .enqueueAndSync({
-            classId: selectedClassId,
-            date: selectedDate,
-            studentId: r.studentId,
-            status: r.status,
-          })
-          .catch((err) => console.error("[offline] failed to queue attendance mark", err));
-      }
-    }
+    const day = { classId: selectedClassId, date: selectedDate };
+    void Promise.all(changed.map((r) => r.status && queueMark({ ...day, studentId: r.studentId, status: r.status })))
+      .then(() => syncer.changed("attendance", `${day.classId}|${day.date}`))
+      .catch((err) => {
+        console.error("[offline] failed to save attendance", err);
+        setGridError("Could not save on this device. Check that it has free space, then try again.");
+      });
   }
+
+  const rejection = sync.rejections.find((r) => r.kind === "attendance");
 
   function tapTile(studentId: string) {
     const current = recordsRef.current;
@@ -268,12 +229,21 @@ export default function AttendancePage() {
               ? `${sync.pendingCount} saved on this device`
               : sync.state === "error"
                 ? "Sync failed — retrying"
-                : sync.pendingCount > 0
+                : sync.state === "syncing"
                   ? `Syncing ${sync.pendingCount}…`
                   : ""}
           </span>
         </div>
       </div>
+
+      {rejection && (
+        <p role="alert" className="mb-3 text-small text-error">
+          Some marks were refused: {rejection.message}{" "}
+          <button className="underline" onClick={() => void syncer.changed("attendance", rejection.group)}>
+            Try again
+          </button>
+        </p>
+      )}
 
       {sync.superseded > 0 && (
         <p role="status" className="mb-3 text-small text-ink-500">
@@ -284,7 +254,7 @@ export default function AttendancePage() {
 
       {sync.othersPending > 0 && (
         <p role="status" className="mb-3 text-small text-ink-500">
-          Unsent attendance marks on this device from another account: {sync.othersPending}. They will send when that
+          Unsent entries on this device from another account: {sync.othersPending}. They will send when that
           teacher signs in here.
         </p>
       )}
