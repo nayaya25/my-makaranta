@@ -111,7 +111,7 @@ describe("ReviewService.subjectMaster — per-level cohort z-scores (AC-2 review
         firstName: "Test",
         lastName: "Teacher",
         email: `rsfix-teacher-${ts}@test.com`,
-        phone: `0800${ts}`.slice(0, 11),
+        phone: `0800${String(Date.now()).slice(-7)}`,
         hiredAt: new Date("2024-01-01"),
       },
     });

@@ -11,6 +11,7 @@ import { AuthModule } from "../src/core/auth/auth.module";
 import { DashboardModule } from "../src/modules/dashboard/dashboard.module";
 import { DashboardService } from "../src/modules/dashboard/dashboard.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Dashboard (e2e)", () => {
   let prisma: PrismaService;
@@ -28,6 +29,7 @@ describe("Dashboard (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         DashboardModule,
       ],

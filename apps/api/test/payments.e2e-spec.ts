@@ -12,6 +12,7 @@ import { PaymentsProviderModule } from "../src/core/payments/payments.module";
 import { PaymentsModule } from "../src/modules/payments/payments.module";
 import { PaymentsService } from "../src/modules/payments/payments.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Payments (e2e)", () => {
   let prisma: PrismaService;
@@ -29,6 +30,7 @@ describe("Payments (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         PaymentsProviderModule,
         PaymentsModule,

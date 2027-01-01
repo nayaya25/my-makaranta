@@ -8,10 +8,10 @@ import { PrismaModule } from "../src/core/prisma/prisma.module";
 import { PrismaService } from "../src/core/prisma/prisma.service";
 import { TenantContext } from "../src/core/tenant/tenant.context";
 import { AuthModule } from "../src/core/auth/auth.module";
-import { EmailModule } from "../src/core/email/email.module";
 import { AnnouncementsModule } from "../src/modules/announcements/announcements.module";
 import { AnnouncementsService } from "../src/modules/announcements/announcements.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Announcements (e2e)", () => {
   let prisma: PrismaService;
@@ -29,8 +29,8 @@ describe("Announcements (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
-        EmailModule,
         AnnouncementsModule,
       ],
     }).compile();

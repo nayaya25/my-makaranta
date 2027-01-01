@@ -8,11 +8,11 @@ import { PrismaModule } from "../src/core/prisma/prisma.module";
 import { PrismaService } from "../src/core/prisma/prisma.service";
 import { TenantContext } from "../src/core/tenant/tenant.context";
 import { AuthModule } from "../src/core/auth/auth.module";
-import { EmailModule } from "../src/core/email/email.module";
 import { PaymentsProviderModule } from "../src/core/payments/payments.module";
 import { FeesModule } from "../src/modules/fees/fees.module";
 import { CollectionsService } from "../src/modules/fees/collections.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Collections (e2e)", () => {
   let prisma: PrismaService;
@@ -30,7 +30,7 @@ describe("Collections (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
-        EmailModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         PaymentsProviderModule,
         FeesModule,
@@ -94,7 +94,7 @@ describe("Collections (e2e)", () => {
       expect(rows.find((x) => x.studentId === studentId)!.lastRemindedAt).toBeTruthy();
       const log = await prisma.feeReminder.findFirst({ where: { schoolId, invoiceId } });
       expect(log!.recipientCount).toBe(2);
-      expect(log!.channels).toContain("sms");
+      expect(log!.channels).toContain("SMS");
     });
 
     it("rejects a reminder on a settled invoice", async () => {

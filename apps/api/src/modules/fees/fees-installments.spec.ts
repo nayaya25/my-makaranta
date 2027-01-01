@@ -126,9 +126,9 @@ describe("FeesService — installments in generateInvoices + reads", () => {
     });
   }
 
-  const D1 = new Date("2026-09-15");
-  const D2 = new Date("2026-10-15");
-  const D3 = new Date("2026-11-15");
+  const D1 = new Date("2099-09-15");
+  const D2 = new Date("2099-10-15");
+  const D3 = new Date("2099-11-15");
 
   // ────────────────────────────────────────────────────────────────────────
   // 1. Schedule -> 3 Installment rows, dueDate = last
@@ -227,7 +227,7 @@ describe("FeesService — installments in generateInvoices + reads", () => {
 
   it("no schedule: no Installment rows, installments == [], single-dueDate behavior intact", async () => {
     const studentId = await makeStudent(`FI-NOSCHED-${Date.now()}`, "Doyin");
-    const dueDate = new Date("2026-12-01");
+    const dueDate = new Date("2099-12-01");
 
     await asSchool(() => service.generateInvoices(termId, dueDate));
 

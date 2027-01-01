@@ -13,6 +13,7 @@ import { StaffService } from "../src/modules/sis/staff.service";
 import { ParentsService } from "../src/modules/sis/parents.service";
 import { EnrollmentService } from "../src/modules/sis/enrollment.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("SIS module (e2e)", () => {
   let prisma: PrismaService;
@@ -45,6 +46,7 @@ describe("SIS module (e2e)", () => {
         }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         StorageModule,
         SisModule,

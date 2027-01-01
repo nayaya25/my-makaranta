@@ -13,6 +13,7 @@ import { ClassesService } from "../src/modules/structure/classes.service";
 import { SubjectsService } from "../src/modules/structure/subjects.service";
 import { AuthModule } from "../src/core/auth/auth.module";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Structure module (e2e)", () => {
   let prisma: PrismaService;
@@ -43,6 +44,7 @@ describe("Structure module (e2e)", () => {
         }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         StructureModule,
       ],
@@ -90,6 +92,9 @@ describe("Structure module (e2e)", () => {
       await prisma.userPermission.deleteMany({ where: { userId: createdUserId } });
     }
     if (createdSchoolId) {
+      await prisma.skillDomain.deleteMany({ where: { schoolId: createdSchoolId } });
+      await prisma.skillScalePoint.deleteMany({ where: { schoolId: createdSchoolId } });
+      await prisma.subjectCategory.deleteMany({ where: { schoolId: createdSchoolId } });
       await prisma.school.deleteMany({ where: { id: createdSchoolId } });
     }
     if (createdUserId) {

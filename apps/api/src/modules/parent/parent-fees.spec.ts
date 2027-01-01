@@ -108,7 +108,7 @@ describe("ParentService — invoice detail + installment-aware list (MF-3 Task 1
       data: {
         schoolId, studentId, termId, classLevelId,
         grossKobo: 100000, discountKobo: 20000, totalKobo: 80000, paidKobo: 40000,
-        dueDate: new Date("2026-11-15"),
+        dueDate: new Date("2099-11-15"),
       },
     });
 
@@ -125,8 +125,8 @@ describe("ParentService — invoice detail + installment-aware list (MF-3 Task 1
 
     await prisma.installment.createMany({
       data: [
-        { schoolId, invoiceId: invoice.id, order: 0, label: "First", amountKobo: 40000, dueDate: new Date("2026-10-01") },
-        { schoolId, invoiceId: invoice.id, order: 1, label: "Second", amountKobo: 40000, dueDate: new Date("2026-11-15") },
+        { schoolId, invoiceId: invoice.id, order: 0, label: "First", amountKobo: 40000, dueDate: new Date("2099-10-01") },
+        { schoolId, invoiceId: invoice.id, order: 1, label: "Second", amountKobo: 40000, dueDate: new Date("2099-11-15") },
       ],
     });
 
@@ -177,7 +177,7 @@ describe("ParentService — invoice detail + installment-aware list (MF-3 Task 1
     expect(row.status).toBe("PARTIAL");
     // first unpaid installment (order 1) has amountKobo 40000, paidKobo 0 -> outstanding 40000
     expect(row.nextInstallmentKobo).toBe(40000);
-    expect(row.nextDueDate).toBe(new Date("2026-11-15").toISOString());
+    expect(row.nextDueDate).toBe(new Date("2099-11-15").toISOString());
   });
 
   it("getInvoices without a schedule: nextInstallmentKobo falls back to balanceKobo", async () => {
@@ -188,7 +188,7 @@ describe("ParentService — invoice detail + installment-aware list (MF-3 Task 1
       data: {
         schoolId, studentId, termId, classLevelId,
         grossKobo: 50000, discountKobo: 0, totalKobo: 50000, paidKobo: 10000,
-        dueDate: new Date("2026-12-01"),
+        dueDate: new Date("2099-12-01"),
       },
     });
     await prisma.invoiceLine.create({ data: { schoolId, invoiceId: invoice.id, name: "Tuition", amountKobo: 50000 } });
@@ -198,7 +198,7 @@ describe("ParentService — invoice detail + installment-aware list (MF-3 Task 1
     expect(row).toBeDefined();
     expect(row.nextInstallmentKobo).toBe(40000); // balanceKobo
     expect(row.status).toBe("PARTIAL");
-    expect(row.nextDueDate).toBe(new Date("2026-12-01").toISOString());
+    expect(row.nextDueDate).toBe(new Date("2099-12-01").toISOString());
   });
 
   // ────────────────────────────────────────────────────────────────────────

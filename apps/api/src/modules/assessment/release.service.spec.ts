@@ -256,7 +256,7 @@ describe("ReleaseService – standard numeric class release (regression)", () =>
         firstName: "Test",
         lastName: "Teacher",
         email: `num-teacher-${ts}@test.com`,
-        phone: `0800${ts}`.slice(0, 11),
+        phone: `0800${String(Date.now()).slice(-7)}`,
         hiredAt: new Date("2024-01-01"),
       },
     });
