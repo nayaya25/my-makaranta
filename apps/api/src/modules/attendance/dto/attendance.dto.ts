@@ -5,6 +5,8 @@ import {
   IsArray,
   IsOptional,
   IsIn,
+  IsInt,
+  Min,
   ValidateNested,
   ArrayMaxSize,
 } from "class-validator";
@@ -28,6 +30,12 @@ export class AttendanceRecordItemDto {
   @IsOptional()
   @IsString()
   idempotencyKey?: string;
+
+  /** How long before sending the mark was made. An age, not a time, so a wrong phone clock does not matter. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  markedAgoMs?: number;
 }
 
 export class MarkAttendanceDto {

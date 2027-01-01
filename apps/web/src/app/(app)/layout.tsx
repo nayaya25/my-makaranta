@@ -8,6 +8,7 @@ import { session } from "@/lib/auth";
 import { api, ApiError, type AuthUser, type MeContext } from "@/lib/api";
 import { warmRegisterPage, warmRegisters } from "@/lib/offline/warm";
 import { clearRosterCache } from "@/lib/offline/roster-cache";
+import { syncer } from "@/lib/offline/syncer";
 import { brandStyle } from "@/lib/tenant";
 import {
   LayoutDashboard,
@@ -286,6 +287,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
     setUser(u);
     setReady(true);
+    syncer.init(); // send marks left from an earlier sign-in, whichever page opens first
 
     // Fetch /v1/me and route by profile flags; fall back to identityType on error.
     api
@@ -367,6 +369,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const initial = (roleLabel[0] ?? "U").toUpperCase();
 
   async function signOut() {
+    await syncer.refresh().catch(() => {});
+    const unsent = syncer.getSnapshot().pendingCount;
+    if (
+      unsent > 0 &&
+      !window.confirm(
+        `${unsent} attendance mark${unsent === 1 ? " has" : "s have"} not been sent. ` +
+          "They will only send when you sign in again on this device. Sign out anyway?",
+      )
+    )
+      return;
     setSigningOut(true);
     session.clear();
     await clearRosterCache();

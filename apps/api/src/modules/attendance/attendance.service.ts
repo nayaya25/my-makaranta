@@ -4,6 +4,8 @@ import { PrismaService } from "../../core/prisma/prisma.service";
 import { TenantContext } from "../../core/tenant/tenant.context";
 import { MarkAttendanceDto } from "./dto/attendance.dto";
 
+const MAX_MARK_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class AttendanceService {
   constructor(private prisma: PrismaService) {}
@@ -74,7 +76,8 @@ export class AttendanceService {
 
   /**
    * POST /v1/attendance/mark
-   * Upserts attendance records by (studentId, date). Last-write-wins.
+   * Saves one record per (studentId, date). The mark made last wins, not the one that arrives last,
+   * as offline phones can send hours later. `superseded` counts marks dropped for a newer one.
    */
   async markAttendance(dto: MarkAttendanceDto, recordedBy: string) {
     const date = new Date(dto.date);
@@ -87,12 +90,10 @@ export class AttendanceService {
       }
     }
 
-    // For upsert, the PrismaService tenant middleware does not auto-inject schoolId
-    // (it only handles create/findMany/etc. individually). Fetch it explicitly.
+    // createMany is not covered by the tenant middleware, so set schoolId explicitly.
     const schoolId = TenantContext.schoolIdOrThrow();
 
-    // Prevent cross-tenant writes: upsert's where (studentId,date) isn't tenant-filtered, so a
-    // foreign studentId/classId could otherwise be linked to this school. Validate ownership via
+    // Prevent cross-tenant writes: a foreign studentId/classId could otherwise be linked to this school. Validate ownership via
     // the tenant-scoped Class + Student models (findUnique/findMany return only this tenant's rows).
     const klass = await this.prisma.class.findUnique({ where: { id: dto.classId } });
     if (!klass) throw new NotFoundException("Class not found in this school");
@@ -107,34 +108,31 @@ export class AttendanceService {
 
     let saved = 0;
     for (const rec of dto.records) {
-      await this.prisma.attendanceRecord.upsert({
-        where: {
-          studentId_date: {
-            studentId: rec.studentId,
-            date,
-          },
-        },
-        create: {
-          studentId: rec.studentId,
-          schoolId,
-          classId: dto.classId,
-          date,
-          status: rec.status as AttendanceStatus,
-          reason: rec.reason ?? null,
-          recordedBy,
-          idempotencyKey: rec.idempotencyKey ?? null,
-        } as never,
-        update: {
-          status: rec.status as AttendanceStatus,
-          reason: rec.reason ?? null,
-          classId: dto.classId,
-          recordedBy,
-        },
+      const recordedAt = new Date(Date.now() - Math.min(rec.markedAgoMs ?? 0, MAX_MARK_AGE_MS));
+      const mark = {
+        status: rec.status as AttendanceStatus,
+        reason: rec.reason ?? null,
+        classId: dto.classId,
+        recordedBy,
+        recordedAt,
+      };
+      const created = await this.prisma.attendanceRecord.createMany({
+        data: [{ ...mark, studentId: rec.studentId, schoolId, date, idempotencyKey: rec.idempotencyKey ?? null }],
+        skipDuplicates: true,
       });
-      saved++;
+      if (created.count) {
+        saved++;
+        continue;
+      }
+      // A teacher's own marks arrive in order, and network delay could make a correction look older.
+      const updated = await this.prisma.attendanceRecord.updateMany({
+        where: { studentId: rec.studentId, date, OR: [{ recordedAt: { lte: recordedAt } }, { recordedBy }] },
+        data: mark,
+      });
+      saved += updated.count;
     }
 
-    return { saved };
+    return { saved, superseded: dto.records.length - saved };
   }
 
   /**

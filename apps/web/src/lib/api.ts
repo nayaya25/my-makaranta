@@ -307,6 +307,7 @@ export interface MarkAttendanceRecord {
   status: AttendanceStatus;
   reason?: string;
   idempotencyKey?: string;
+  markedAgoMs?: number;
 }
 
 export interface MarkAttendancePayload {
@@ -1147,7 +1148,7 @@ export const api = {
   getClassAttendance: (classId: string, date: string) =>
     authedRequest<AttendanceDay>(`/v1/attendance/class/${classId}?date=${date}`),
   markAttendance: (payload: MarkAttendancePayload) =>
-    authedRequest<{ saved: number }>("/v1/attendance/mark", {
+    authedRequest<{ saved: number; superseded?: number }>("/v1/attendance/mark", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

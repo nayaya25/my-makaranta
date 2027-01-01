@@ -168,6 +168,50 @@ describe("Attendance module (e2e)", () => {
     await prisma.onModuleDestroy();
   });
 
+  describe("marks that arrive late", () => {
+    const HOUR = 3_600_000;
+    const day = "2026-03-02";
+    const mark = (by: string, status: "PRESENT" | "ABSENT" | "LATE", markedAgoMs?: number) =>
+      TenantContext.run({ schoolId, userId: by }, () =>
+        attendanceService.markAttendance(
+          { classId, date: day, records: [{ studentId: studentId1, status, markedAgoMs }] },
+          by,
+        ),
+      );
+    const saved = () =>
+      prisma.attendanceRecord.findUniqueOrThrow({
+        where: { studentId_date: { studentId: studentId1, date: new Date(day) } },
+      });
+    const wipe = () => prisma.attendanceRecord.deleteMany({ where: { schoolId, date: new Date(day) } });
+    beforeEach(wipe);
+    afterAll(wipe);
+
+    it("do not replace a newer mark by another teacher", async () => {
+      await mark("teacher-b", "ABSENT");
+      expect(await mark("teacher-a", "PRESENT", 2 * HOUR)).toEqual({ saved: 0, superseded: 1 });
+      expect(await saved()).toMatchObject({ status: "ABSENT", recordedBy: "teacher-b" });
+    });
+
+    it("replace an older mark by another teacher", async () => {
+      await mark("teacher-b", "ABSENT", 3 * HOUR);
+      expect(await mark("teacher-a", "PRESENT", 2 * HOUR)).toEqual({ saved: 1, superseded: 0 });
+      expect(await saved()).toMatchObject({ status: "PRESENT", recordedBy: "teacher-a" });
+    });
+
+    it("always accept a teacher's own correction, even if it looks older", async () => {
+      await mark("teacher-a", "PRESENT");
+      await mark("teacher-a", "LATE", 1000);
+      expect((await saved()).status).toBe("LATE");
+    });
+
+    it("count as made now when the app does not say, and survive a wildly wrong clock", async () => {
+      await mark("teacher-b", "ABSENT", Number.MAX_SAFE_INTEGER);
+      await mark("teacher-a", "PRESENT");
+      expect((await saved()).status).toBe("PRESENT");
+      expect(Date.now() - (await saved()).recordedAt.getTime()).toBeLessThan(60_000);
+    });
+  });
+
   describe("mark attendance", () => {
     it("creates records for a batch (tenant-scoped)", async () => {
       const result = await TenantContext.run({ schoolId, userId: recordedBy }, async () =>

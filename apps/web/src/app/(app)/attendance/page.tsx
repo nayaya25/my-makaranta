@@ -158,7 +158,7 @@ export default function AttendancePage() {
 
   useEffect(() => {
     if (selectedClassId) loadAttendance(selectedClassId, selectedDate);
-  }, [selectedClassId, selectedDate, loadAttendance]);
+  }, [selectedClassId, selectedDate, loadAttendance, sync.superseded]); // superseded: show the newer marks
 
   function persist(changed: LocalRecord[]) {
     for (const r of changed) {
@@ -266,16 +266,28 @@ export default function AttendancePage() {
           >
             {!sync.online
               ? `${sync.pendingCount} saved on this device`
-              : sync.state === "syncing"
-                ? `Syncing ${sync.pendingCount}…`
-                : sync.state === "error"
-                  ? "Sync failed — retrying"
-                  : sync.pendingCount === 0
-                    ? ""
-                    : "All saved"}
+              : sync.state === "error"
+                ? "Sync failed — retrying"
+                : sync.pendingCount > 0
+                  ? `Syncing ${sync.pendingCount}…`
+                  : ""}
           </span>
         </div>
       </div>
+
+      {sync.superseded > 0 && (
+        <p role="status" className="mb-3 text-small text-ink-500">
+          Marks sent from this device but not used: {sync.superseded}. Someone else marked those pupils later, so the
+          later marks were kept.
+        </p>
+      )}
+
+      {sync.othersPending > 0 && (
+        <p role="status" className="mb-3 text-small text-ink-500">
+          Unsent attendance marks on this device from another account: {sync.othersPending}. They will send when that
+          teacher signs in here.
+        </p>
+      )}
 
       {/* Grid area */}
       {gridLoading && (
