@@ -31,6 +31,8 @@ export class ImportsWorker implements OnModuleInit, OnModuleDestroy {
       },
       { connection: redisConnectionOptions() },
     );
+    // Without a listener, a dropped Redis connection surfaces as an unhandled error.
+    this.worker.on("error", (err) => this.logger.error(`Import worker: ${err.message}`));
     this.worker.on("failed", (job, err) =>
       this.logger.error(`Import job ${job?.id} failed: ${err.message}`),
     );

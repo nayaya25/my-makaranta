@@ -12,6 +12,7 @@ import { PaymentsProviderModule } from "../src/core/payments/payments.module";
 import { ParentModule } from "../src/modules/parent/parent.module";
 import { ParentService } from "../src/modules/parent/parent.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Parent pay (e2e)", () => {
   let prisma: PrismaService;
@@ -29,6 +30,7 @@ describe("Parent pay (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         PaymentsProviderModule,
         ParentModule,

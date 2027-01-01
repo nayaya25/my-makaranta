@@ -20,6 +20,8 @@ import { ReportCardService } from "../src/modules/assessment/report-card.service
 import { AuthService } from "../src/core/auth/auth.service";
 import { SmsService } from "../src/core/auth/sms.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import type { StandardReportCardPayload } from "../src/modules/assessment/report-card-pdf";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Assessment config (e2e)", () => {
   let prisma: PrismaService;
@@ -50,6 +52,7 @@ describe("Assessment config (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         AssessmentModule,
       ],
@@ -459,7 +462,7 @@ describe("Assessment config (e2e)", () => {
     });
 
     it("returns a report card with the frozen sheet + a stable verification code", async () => {
-      const rc = await asA(() => reportCard.getReportCard(s1, rTerm));
+      const rc = (await asA(() => reportCard.getReportCard(s1, rTerm))) as StandardReportCardPayload;
       expect(rc.student.name.length).toBeGreaterThan(0);
       expect(rc.entries.length).toBeGreaterThan(0);
       expect(typeof rc.average).toBe("number");
@@ -467,7 +470,7 @@ describe("Assessment config (e2e)", () => {
       expect(rc.classSize).toBeGreaterThan(0);
       expect(rc.verificationCode).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{16}$/);
       expect(Array.isArray(rc.gradeKey)).toBe(true);
-      const again = await asA(() => reportCard.getReportCard(s1, rTerm));
+      const again = (await asA(() => reportCard.getReportCard(s1, rTerm))) as StandardReportCardPayload;
       expect(again.verificationCode).toBe(rc.verificationCode); // idempotent
     });
 

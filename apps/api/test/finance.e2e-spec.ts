@@ -8,11 +8,11 @@ import { PrismaModule } from "../src/core/prisma/prisma.module";
 import { PrismaService } from "../src/core/prisma/prisma.service";
 import { TenantContext } from "../src/core/tenant/tenant.context";
 import { AuthModule } from "../src/core/auth/auth.module";
-import { EmailModule } from "../src/core/email/email.module";
 import { PaymentsProviderModule } from "../src/core/payments/payments.module";
 import { FeesModule } from "../src/modules/fees/fees.module";
 import { FinanceService } from "../src/modules/fees/finance.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Finance (e2e)", () => {
   let prisma: PrismaService;
@@ -30,7 +30,7 @@ describe("Finance (e2e)", () => {
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
         PassportModule,
         PrismaModule,
-        EmailModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         PaymentsProviderModule,
         FeesModule,

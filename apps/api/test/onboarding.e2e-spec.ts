@@ -41,6 +41,9 @@ describe("School onboarding (HTTP)", () => {
     if (createdSchoolId) {
       await prisma.userPermission.deleteMany({ where: { userId } });
       await prisma.auditLog.deleteMany({ where: { schoolId: createdSchoolId } });
+      await prisma.skillDomain.deleteMany({ where: { schoolId: createdSchoolId } });
+      await prisma.skillScalePoint.deleteMany({ where: { schoolId: createdSchoolId } });
+      await prisma.subjectCategory.deleteMany({ where: { schoolId: createdSchoolId } });
       await prisma.school.deleteMany({ where: { id: createdSchoolId } });
     }
     await prisma.user.deleteMany({ where: { id: userId } });

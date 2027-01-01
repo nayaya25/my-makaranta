@@ -12,6 +12,7 @@ import { PermissionsService } from "../src/core/auth/permissions/permissions.ser
 import { StaffAccessModule } from "../src/modules/staff-access/staff-access.module";
 import { StaffAccessService } from "../src/modules/staff-access/staff-access.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Staff access (e2e)", () => {
   let prisma: PrismaService;
@@ -30,7 +31,7 @@ describe("Staff access (e2e)", () => {
       imports: [
         ConfigModule.forRoot({ isGlobal: true }),
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
-        PassportModule, PrismaModule, AuthModule, StaffAccessModule,
+        PassportModule, PrismaModule, ...GLOBAL_MODULES, AuthModule, StaffAccessModule,
       ],
     }).compile();
     prisma = moduleRef.get(PrismaService);

@@ -10,6 +10,7 @@ import { AuthModule } from "../src/core/auth/auth.module";
 import { AttendanceModule } from "../src/modules/attendance/attendance.module";
 import { AttendanceService } from "../src/modules/attendance/attendance.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Attendance module (e2e)", () => {
   let prisma: PrismaService;
@@ -43,6 +44,7 @@ describe("Attendance module (e2e)", () => {
         }),
         PassportModule,
         PrismaModule,
+        ...GLOBAL_MODULES,
         AuthModule,
         AttendanceModule,
       ],

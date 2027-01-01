@@ -39,7 +39,7 @@ describe("Student photo upload", () => {
   });
 
   it("stores a valid image and sets photoUrl", async () => {
-    const png = Buffer.from("89504e470d0a1a0a", "hex"); // PNG magic bytes (enough for the test)
+    const png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(8)]); // PNG magic bytes + padding
     const res = await TenantContext.run({ schoolId, userId: "u" }, () =>
       students.setPhoto(studentId, { buffer: png, mimetype: "image/png", size: png.length }),
     );

@@ -11,6 +11,7 @@ import { AuthModule } from "../src/core/auth/auth.module";
 import { MessagingModule } from "../src/modules/messaging/messaging.module";
 import { MessagingService } from "../src/modules/messaging/messaging.service";
 import { getJwtSecret } from "../src/core/config/secrets";
+import { GLOBAL_MODULES } from "./global-modules";
 
 describe("Messaging (e2e)", () => {
   let prisma: PrismaService;
@@ -35,7 +36,7 @@ describe("Messaging (e2e)", () => {
       imports: [
         ConfigModule.forRoot({ isGlobal: true }),
         JwtModule.register({ global: true, secret: getJwtSecret(), signOptions: { expiresIn: "30d" } }),
-        PassportModule, PrismaModule, AuthModule, MessagingModule,
+        PassportModule, PrismaModule, ...GLOBAL_MODULES, AuthModule, MessagingModule,
       ],
     }).compile();
     prisma = moduleRef.get(PrismaService);
