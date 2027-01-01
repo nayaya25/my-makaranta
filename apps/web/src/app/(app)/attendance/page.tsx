@@ -97,6 +97,8 @@ export default function AttendancePage() {
   const [gridLoading, setGridLoading] = useState(false);
   const [gridError, setGridError] = useState<string | null>(null);
 
+  const [fromSavedList, setFromSavedList] = useState(false);
+
   const sync = useOfflineSync();
 
   useEffect(() => {
@@ -139,10 +141,12 @@ export default function AttendancePage() {
     try {
       const data = await api.getClassAttendance(classId, date);
       void cacheRoster(classId, data);
+      setFromSavedList(false);
       await render(data.students);
     } catch (err) {
       const cached = await getCachedRoster(classId, date);
       if (cached) {
+        setFromSavedList(true);
         await render(cached.students);
       } else {
         setGridError(err instanceof ApiError ? err.message : "Could not load attendance.");
@@ -304,6 +308,11 @@ export default function AttendancePage() {
           <p className="mb-3 text-caption text-ink-500 tabular-nums">
             {records.length} student{records.length !== 1 ? "s" : ""} &middot; Tap a card to cycle status
           </p>
+          {fromSavedList && (
+            <p role="status" className="mb-3 text-small text-ink-500">
+              Using the class list saved on this device. Marks made on other devices will show once you reconnect.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {records.map((r) => (
               <button

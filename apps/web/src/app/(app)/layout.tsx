@@ -5,7 +5,9 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@mymakaranta/ui";
 import { session } from "@/lib/auth";
-import { api, type AuthUser, type MeContext } from "@/lib/api";
+import { api, ApiError, type AuthUser, type MeContext } from "@/lib/api";
+import { warmRegisterPage, warmRegisters } from "@/lib/offline/warm";
+import { clearRosterCache } from "@/lib/offline/roster-cache";
 import { brandStyle } from "@/lib/tenant";
 import {
   LayoutDashboard,
@@ -314,8 +316,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!session.token()) return;
     api
       .getMyPermissions()
-      .then((r) => setPerms(new Set(r.keys)))
-      .catch(() => setPerms(new Set()));
+      .then((r) => {
+        session.savePermissions(r.keys);
+        setPerms(new Set(r.keys));
+        if (r.keys.includes("attendance.view")) {
+          void warmRegisterPage();
+          void warmRegisters(new Date().toISOString().slice(0, 10));
+        }
+      })
+      .catch((err) => setPerms(new Set(err instanceof ApiError && err.status < 500 ? [] : session.permissions())));
   }, []);
 
   async function handleSwitchContext(membershipId: string) {
@@ -325,6 +334,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       const { token } = await api.switchContext(membershipId);
       const u = session.user();
       if (u) session.save(token, u);
+      await clearRosterCache();
       // Hard reload so the new JWT is picked up everywhere.
       window.location.replace("/dashboard");
     } catch {
@@ -356,9 +366,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const contact = user?.phone ?? user?.email ?? "";
   const initial = (roleLabel[0] ?? "U").toUpperCase();
 
-  function signOut() {
+  async function signOut() {
     setSigningOut(true);
     session.clear();
+    await clearRosterCache();
     router.replace("/login");
   }
 

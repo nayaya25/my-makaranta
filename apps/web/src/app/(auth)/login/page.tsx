@@ -6,6 +6,7 @@ import { Button, Field, Input } from "@mymakaranta/ui";
 import { Check, GraduationCap } from "lucide-react";
 import { api, ApiError, type PublicTenant, getPublicTenant } from "@/lib/api";
 import { session } from "@/lib/auth";
+import { clearRosterCache } from "@/lib/offline/roster-cache";
 import { parseTenantHost, brandStyle } from "@/lib/tenant";
 
 type Channel = "phone" | "email";
@@ -64,6 +65,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const { token, user } = await api.verifyOtp(target, code);
+      await clearRosterCache();
       session.save(token, user);
       router.push("/dashboard");
     } catch (err) {

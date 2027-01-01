@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@mymakaranta/ui";
 import { session } from "@/lib/auth";
+import { clearRosterCache } from "@/lib/offline/roster-cache";
 import { api, type MeContext } from "@/lib/api";
 import { brandStyle } from "@/lib/tenant";
 import {
@@ -99,9 +100,10 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   const displayName = firstName || lastName ? `${firstName} ${lastName}`.trim() : "Student";
   const initial = displayName[0]?.toUpperCase() ?? "S";
 
-  function signOut() {
+  async function signOut() {
     setSigningOut(true);
     session.clear();
+    await clearRosterCache();
     router.replace("/login");
   }
 
