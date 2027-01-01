@@ -20,7 +20,8 @@
   },
   "pnpm": {
     "overrides": {
-      "@types/react": "^19"
+      "@types/react": "^19",
+      "cross-spawn@7": "^7.1.0"
     },
     "onlyBuiltDependencies": [
       "@nestjs/core",
