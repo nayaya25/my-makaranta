@@ -9,7 +9,7 @@ const students: AttendanceRecord[] = [
 ];
 
 const queued: QueuedMark[] = [
-  { classId: "c1", date: "2026-06-14", studentId: "s1", status: "ABSENT", idempotencyKey: "k1", queuedAt: 1 },
+  { owner: "sch1|u1", classId: "c1", date: "2026-06-14", studentId: "s1", status: "ABSENT", idempotencyKey: "k1", queuedAt: 1 },
 ];
 
 describe("overlayQueuedMarks", () => {

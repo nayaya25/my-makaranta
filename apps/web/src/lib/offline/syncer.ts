@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import { getQueuedMarks, removeMarks, markKey, enqueueMark, type MarkInput } from "./queue";
+import { session } from "@/lib/auth";
+import { countOthersMarks, getQueuedMarks, removeMarks, enqueueMark, type MarkInput } from "./queue";
 import type { QueuedMark } from "./types";
 
 export type SyncState = "idle" | "syncing" | "offline" | "error";
@@ -7,19 +8,20 @@ export type SyncState = "idle" | "syncing" | "offline" | "error";
 export interface SyncSnapshot {
   online: boolean;
   pendingCount: number;
+  othersPending: number;
   state: SyncState;
 }
 
 type Listener = (s: SyncSnapshot) => void;
 
-const RETRY_MS = [2000, 4000, 8000];
+const RETRY_MS = [2000, 4000, 8000, 30000, 60000];
 
 function isOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine;
 }
 
 function createSyncer() {
-  let snapshot: SyncSnapshot = { online: isOnline(), pendingCount: 0, state: "idle" };
+  let snapshot: SyncSnapshot = { online: isOnline(), pendingCount: 0, othersPending: 0, state: "idle" };
   const listeners = new Set<Listener>();
   let flushing = false;
   let initialized = false;
@@ -32,8 +34,8 @@ function createSyncer() {
   }
 
   async function refresh(): Promise<void> {
-    const pending = await getQueuedMarks();
-    emit({ pendingCount: pending.length, online: isOnline() });
+    const [pending, othersPending] = await Promise.all([getQueuedMarks(), countOthersMarks()]);
+    emit({ pendingCount: pending.length, othersPending, online: isOnline() });
   }
 
   function groupByClassDate(marks: QueuedMark[]): Map<string, QueuedMark[]> {
@@ -50,6 +52,7 @@ function createSyncer() {
   async function flush(): Promise<void> {
     if (flushing) return;
     flushing = true;
+    let sendMore = false;
     try {
       const pending = await getQueuedMarks();
       if (pending.length === 0) {
@@ -65,6 +68,7 @@ function createSyncer() {
       for (const [, group] of groupByClassDate(pending)) {
         const first = group[0];
         if (!first) continue;
+        if (session.owner() !== first.owner) break; // another teacher signed in part-way
         try {
           await api.markAttendance({
             classId: first.classId,
@@ -75,7 +79,7 @@ function createSyncer() {
               idempotencyKey: m.idempotencyKey,
             })),
           });
-          await removeMarks(group.map(markKey));
+          await removeMarks(group);
         } catch {
           hadError = true;
         }
@@ -86,16 +90,18 @@ function createSyncer() {
         scheduleRetry();
       } else {
         retry = 0;
-        emit({ pendingCount: remaining.length, state: "idle", online: isOnline() });
+        sendMore = remaining.length > 0;
+        emit({ pendingCount: remaining.length, state: sendMore ? "syncing" : "idle", online: isOnline() });
       }
     } finally {
       flushing = false;
     }
+    if (sendMore) await flush(); // marked while the last batch was being sent
   }
 
   function scheduleRetry() {
     if (retryTimer) clearTimeout(retryTimer);
-    const delay = RETRY_MS[Math.min(retry, RETRY_MS.length - 1)] ?? 8000;
+    const delay = RETRY_MS[Math.min(retry, RETRY_MS.length - 1)] ?? 60000;
     retry += 1;
     retryTimer = setTimeout(() => {
       void flush();
@@ -110,13 +116,14 @@ function createSyncer() {
 
   function init(): void {
     if (typeof window === "undefined") return;
-    if (initialized) return;
-    initialized = true;
-    window.addEventListener("online", () => {
-      emit({ online: true });
-      void flush();
-    });
-    window.addEventListener("offline", () => emit({ online: false, state: "offline" }));
+    if (!initialized) {
+      initialized = true;
+      window.addEventListener("online", () => {
+        emit({ online: true });
+        void flush();
+      });
+      window.addEventListener("offline", () => emit({ online: false, state: "offline" }));
+    }
     void flush();
   }
 

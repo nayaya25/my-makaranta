@@ -4,6 +4,7 @@ import { deleteDB } from "idb";
 import { DB_NAME } from "./db";
 import { enqueueMark } from "./queue";
 import { useOfflineSync } from "./useOfflineSync";
+import { session } from "@/lib/auth";
 
 // Isolate from the network layer: mounting the hook calls syncer.init() -> flush(),
 // which would otherwise hit the real api.markAttendance (and a jsdom auth redirect).
@@ -13,6 +14,7 @@ vi.mock("@/lib/api", () => ({
 
 beforeEach(async () => {
   await deleteDB(DB_NAME);
+  session.save("token", { id: "u1", phone: null, email: null, schoolId: "s1", identityType: "STAFF" });
 });
 
 describe("useOfflineSync", () => {

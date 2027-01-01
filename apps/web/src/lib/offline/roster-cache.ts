@@ -2,11 +2,6 @@ import { openOfflineDb, ROSTER_CACHE, CLASSES_CACHE } from "./db";
 import type { AttendanceDay, Class } from "@/lib/api";
 import { session } from "@/lib/auth";
 
-/** Phones are shared, so saved lists are only readable by the account that saved them. */
-function ownerKey(): string | null {
-  const user = session.user();
-  return user && `${user.schoolId}|${user.id}`;
-}
 const rosterKey = (owner: string, classId: string, date: string) => `${owner}|${classId}|${date}`;
 const classListKey = (owner: string, classId: string) => `${owner}|${classId}|latest`;
 
@@ -22,7 +17,7 @@ export async function clearRosterCache(): Promise<void> {
 }
 
 export async function cacheRoster(classId: string, day: AttendanceDay): Promise<void> {
-  const owner = ownerKey();
+  const owner = session.owner();
   if (!owner) return;
   const db = await openOfflineDb();
   const cachedAt = Date.now();
@@ -37,7 +32,7 @@ export async function getCachedRoster(
   classId: string,
   date: string,
 ): Promise<AttendanceDay | undefined> {
-  const owner = ownerKey();
+  const owner = session.owner();
   if (!owner) return undefined;
   const db = await openOfflineDb();
   const day = (await db.get(ROSTER_CACHE, rosterKey(owner, classId, date))) as AttendanceDay | undefined;
@@ -49,7 +44,7 @@ export async function getCachedRoster(
 }
 
 export async function cacheClasses(classes: Class[]): Promise<void> {
-  const owner = ownerKey();
+  const owner = session.owner();
   if (!owner) return;
   const db = await openOfflineDb();
   await db.put(CLASSES_CACHE, classes, owner);
@@ -57,7 +52,7 @@ export async function cacheClasses(classes: Class[]): Promise<void> {
 }
 
 export async function getCachedClasses(): Promise<Class[] | undefined> {
-  const owner = ownerKey();
+  const owner = session.owner();
   if (!owner) return undefined;
   const db = await openOfflineDb();
   const got = (await db.get(CLASSES_CACHE, owner)) as Class[] | undefined;

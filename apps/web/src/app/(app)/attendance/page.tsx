@@ -266,16 +266,21 @@ export default function AttendancePage() {
           >
             {!sync.online
               ? `${sync.pendingCount} saved on this device`
-              : sync.state === "syncing"
-                ? `Syncing ${sync.pendingCount}…`
-                : sync.state === "error"
-                  ? "Sync failed — retrying"
-                  : sync.pendingCount === 0
-                    ? ""
-                    : "All saved"}
+              : sync.state === "error"
+                ? "Sync failed — retrying"
+                : sync.pendingCount > 0
+                  ? `Syncing ${sync.pendingCount}…`
+                  : ""}
           </span>
         </div>
       </div>
+
+      {sync.othersPending > 0 && (
+        <p role="status" className="mb-3 text-small text-ink-500">
+          Unsent attendance marks on this device from another account: {sync.othersPending}. They will send when that
+          teacher signs in here.
+        </p>
+      )}
 
       {/* Grid area */}
       {gridLoading && (
