@@ -130,6 +130,31 @@ describe("shared phone", () => {
     expect(await getQueuedMarks()).toHaveLength(1);
   });
 
+  it("says how long ago each mark was made, never a negative time", async () => {
+    markAttendance.mockResolvedValue({ saved: 2 });
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(1_000_000);
+    await enqueueMark(mark);
+    now.mockReturnValue(1_090_000);
+    await enqueueMark({ ...mark, studentId: "s2" });
+    now.mockReturnValue(1_060_000); // the phone's clock was put back
+    const { syncer } = await freshSyncer();
+    await syncer.flush();
+    now.mockRestore();
+    expect(markAttendance.mock.calls[0]![0].records.map((r: { markedAgoMs: number }) => r.markedAgoMs)).toEqual([60_000, 0]);
+  });
+
+  it("reports marks the school already had a newer version of, to that teacher only", async () => {
+    markAttendance.mockResolvedValue({ saved: 0, superseded: 1 });
+    await enqueueMark(mark);
+    const { syncer } = await freshSyncer();
+    await syncer.flush();
+    expect(syncer.getSnapshot()).toMatchObject({ superseded: 1, pendingCount: 0 });
+    signIn("u2");
+    await syncer.flush();
+    expect(syncer.getSnapshot().superseded).toBe(0);
+  });
+
   it("also sends marks made while an earlier batch was being sent", async () => {
     markAttendance.mockImplementationOnce(async () => {
       await enqueueMark({ ...mark, studentId: "s2" });

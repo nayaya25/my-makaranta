@@ -9,6 +9,7 @@ export interface SyncSnapshot {
   online: boolean;
   pendingCount: number;
   othersPending: number;
+  superseded: number; // sent marks the school already had a newer version of
   state: SyncState;
 }
 
@@ -21,10 +22,11 @@ function isOnline(): boolean {
 }
 
 function createSyncer() {
-  let snapshot: SyncSnapshot = { online: isOnline(), pendingCount: 0, othersPending: 0, state: "idle" };
+  let snapshot: SyncSnapshot = { online: isOnline(), pendingCount: 0, othersPending: 0, superseded: 0, state: "idle" };
   const listeners = new Set<Listener>();
   let flushing = false;
   let initialized = false;
+  let lastOwner: string | null = null;
   let retry = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -53,6 +55,10 @@ function createSyncer() {
     if (flushing) return;
     flushing = true;
     let sendMore = false;
+    if (session.owner() !== lastOwner) {
+      lastOwner = session.owner();
+      emit({ superseded: 0 });
+    }
     try {
       const pending = await getQueuedMarks();
       if (pending.length === 0) {
@@ -70,16 +76,18 @@ function createSyncer() {
         if (!first) continue;
         if (session.owner() !== first.owner) break; // another teacher signed in part-way
         try {
-          await api.markAttendance({
+          const result = await api.markAttendance({
             classId: first.classId,
             date: first.date,
             records: group.map((m) => ({
               studentId: m.studentId,
               status: m.status,
               idempotencyKey: m.idempotencyKey,
+              markedAgoMs: Math.max(0, Date.now() - m.queuedAt),
             })),
           });
           await removeMarks(group);
+          if (result.superseded) emit({ superseded: snapshot.superseded + result.superseded });
         } catch {
           hadError = true;
         }

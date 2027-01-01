@@ -158,7 +158,7 @@ export default function AttendancePage() {
 
   useEffect(() => {
     if (selectedClassId) loadAttendance(selectedClassId, selectedDate);
-  }, [selectedClassId, selectedDate, loadAttendance]);
+  }, [selectedClassId, selectedDate, loadAttendance, sync.superseded]); // superseded: show the newer marks
 
   function persist(changed: LocalRecord[]) {
     for (const r of changed) {
@@ -274,6 +274,13 @@ export default function AttendancePage() {
           </span>
         </div>
       </div>
+
+      {sync.superseded > 0 && (
+        <p role="status" className="mb-3 text-small text-ink-500">
+          Marks sent from this device but not used: {sync.superseded}. Someone else marked those pupils later, so the
+          later marks were kept.
+        </p>
+      )}
 
       {sync.othersPending > 0 && (
         <p role="status" className="mb-3 text-small text-ink-500">
