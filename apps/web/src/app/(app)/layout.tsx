@@ -6,8 +6,8 @@ import Link from "next/link";
 import { cn } from "@mymakaranta/ui";
 import { session } from "@/lib/auth";
 import { api, ApiError, type AuthUser, type MeContext } from "@/lib/api";
-import { warmRegisterPage, warmRegisters } from "@/lib/offline/warm";
-import { clearRosterCache } from "@/lib/offline/roster-cache";
+import { warmGradebooks, warmPage, warmRegisters } from "@/lib/offline/warm";
+import { clearReads } from "@/lib/offline/reads";
 import { syncer } from "@/lib/offline/syncer";
 import { brandStyle } from "@/lib/tenant";
 import {
@@ -321,9 +321,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       .then((r) => {
         session.savePermissions(r.keys);
         setPerms(new Set(r.keys));
+        const today = new Date().toISOString().slice(0, 10);
         if (r.keys.includes("attendance.view")) {
-          void warmRegisterPage();
-          void warmRegisters(new Date().toISOString().slice(0, 10));
+          void warmPage("/attendance");
+          void warmRegisters(today);
+        }
+        if (r.keys.includes("results.record")) {
+          void warmPage("/gradebook");
+          void warmGradebooks(today);
         }
       })
       .catch((err) => setPerms(new Set(err instanceof ApiError && err.status < 500 ? [] : session.permissions())));
@@ -336,7 +341,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       const { token } = await api.switchContext(membershipId);
       const u = session.user();
       if (u) session.save(token, u);
-      await clearRosterCache();
+      await clearReads();
       // Hard reload so the new JWT is picked up everywhere.
       window.location.replace("/dashboard");
     } catch {
@@ -374,14 +379,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (
       unsent > 0 &&
       !window.confirm(
-        `${unsent} attendance mark${unsent === 1 ? " has" : "s have"} not been sent. ` +
+        `${unsent} attendance or score ${unsent === 1 ? "entry has" : "entries have"} not been sent. ` +
           "They will only send when you sign in again on this device. Sign out anyway?",
       )
     )
       return;
     setSigningOut(true);
     session.clear();
-    await clearRosterCache();
+    await clearReads();
     router.replace("/login");
   }
 

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../core/prisma/prisma.service";
 import { TenantContext } from "../../core/tenant/tenant.context";
+import type { RequestUser } from "../../core/auth/current-user.decorator";
 import { computeSubjectResult } from "./score.util";
 import { SaveScoresDto } from "./dto/assessment.dto";
 import { resolveAssessmentTypes, resolveGradeBoundaries } from "./format-resolution";
@@ -64,6 +65,33 @@ export class ScoresService {
     return { assessmentTypes, gradeBoundaries, students };
   }
 
+  /** Every gradebook the teacher is assigned this term, in one request, to save for offline use. */
+  async getMyGradebooks(user: RequestUser) {
+    const schoolId = TenantContext.schoolIdOrThrow();
+    const [term, staffId] = await Promise.all([
+      this.prisma.term.findFirst({ where: { schoolId, isCurrent: true } }),
+      this.staffIdOf(user, schoolId),
+    ]);
+    if (!term || !staffId) return [];
+    const assignments = await this.prisma.subjectAssignment.findMany({
+      where: { schoolId, staffId, academicYearId: term.academicYearId },
+    });
+    const books = [];
+    for (const { classId, subjectId } of assignments) {
+      books.push({ classId, subjectId, termId: term.id, gradebook: await this.getGradebook(classId, subjectId, term.id) });
+    }
+    return books;
+  }
+
+  private async staffIdOf(user: RequestUser, schoolId: string): Promise<string | null> {
+    if (user.identityType === "STAFF") return user.identityId ?? null;
+    if (!user.personId) return null;
+    const person = await this.prisma.person.findUnique({ where: { id: user.personId }, select: { email: true } });
+    if (!person?.email) return null;
+    const staff = await this.prisma.staff.findFirst({ where: { schoolId, email: person.email }, select: { id: true } });
+    return staff?.id ?? null;
+  }
+
   async saveScores(dto: SaveScoresDto, recordedBy: string) {
     const schoolId = TenantContext.schoolIdOrThrow();
     await this.assertContext(schoolId, dto.classId, dto.subjectId, dto.termId);
@@ -87,7 +115,7 @@ export class ScoresService {
     for (const s of dto.scores) {
       const max = maxById.get(s.assessmentTypeId);
       if (max === undefined) throw new NotFoundException(`Unknown assessment type ${s.assessmentTypeId}.`);
-      if (s.value < 0 || s.value > max) {
+      if (s.value !== null && (s.value < 0 || s.value > max)) {
         throw new BadRequestException(`Score ${s.value} exceeds max ${max} for this component.`);
       }
       if (!enrolled.has(s.studentId)) {
@@ -95,8 +123,27 @@ export class ScoresService {
       }
     }
 
+    const existing = await this.prisma.score.findMany({
+      where: { schoolId, subjectId: dto.subjectId, termId: dto.termId, studentId: { in: dto.scores.map((s) => s.studentId) } },
+    });
+    const currentByCell = new Map(existing.map((r) => [`${r.studentId}|${r.assessmentTypeId}`, r.value]));
+
     let saved = 0;
+    const conflicts: { studentId: string; assessmentTypeId: string; current: number | null }[] = [];
     for (const s of dto.scores) {
+      const { studentId, assessmentTypeId } = s;
+      const current = currentByCell.get(`${studentId}|${assessmentTypeId}`) ?? null;
+      if (s.base !== undefined && current !== s.base && current !== s.value) {
+        conflicts.push({ studentId, assessmentTypeId, current });
+        continue;
+      }
+      if (s.value === null) {
+        await this.prisma.score.deleteMany({
+          where: { schoolId, studentId, assessmentTypeId, subjectId: dto.subjectId, termId: dto.termId },
+        });
+        saved++;
+        continue;
+      }
       await this.prisma.score.upsert({
         where: {
           studentId_subjectId_assessmentTypeId_termId: {
@@ -120,6 +167,6 @@ export class ScoresService {
       });
       saved++;
     }
-    return { saved };
+    return { saved, conflicts };
   }
 }

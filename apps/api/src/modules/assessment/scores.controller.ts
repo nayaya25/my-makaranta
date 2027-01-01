@@ -21,6 +21,13 @@ export class ScoresController {
     return this.service.getGradebook(classId, subjectId, termId);
   }
 
+  @Get("mine")
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermissions("results.record")
+  mine(@CurrentUser() user: RequestUser) {
+    return this.service.getMyGradebooks(user);
+  }
+
   @Post()
   @HttpCode(200)
   @UseGuards(JwtAuthGuard, PermissionGuard)

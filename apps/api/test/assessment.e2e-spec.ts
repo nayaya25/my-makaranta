@@ -270,6 +270,54 @@ describe("Assessment config (e2e)", () => {
       expect(bola.complete).toBe(false);
     });
 
+    describe("scores sent later from a phone", () => {
+      let ca1: string;
+      const send = (value: number | null, base?: number | null) =>
+        asA(() => scores.saveScores({ classId, subjectId, termId, scores: [{ studentId: s2, assessmentTypeId: ca1, value, base }] }, recorder));
+      const stored = async () =>
+        (await asA(() => scores.getGradebook(classId, subjectId, termId))).students.find((x) => x.studentId === s2)!.scores[ca1];
+
+      beforeAll(async () => { ca1 = (await asA(() => types.list())).find((x) => x.name === "CA1")!.id; });
+      beforeEach(() => send(10));
+
+      it("save when nobody changed the score meanwhile", async () => {
+        expect(await send(12, 10)).toEqual({ saved: 1, conflicts: [] });
+        expect(await stored()).toBe(12);
+      });
+
+      it("do not overwrite a score someone else changed, and report it", async () => {
+        await send(15);
+        expect(await send(12, 10)).toEqual({ saved: 0, conflicts: [{ studentId: s2, assessmentTypeId: ca1, current: 15 }] });
+        expect(await stored()).toBe(15);
+      });
+
+      it("treat a score entered where the teacher saw a blank as a conflict", async () => {
+        expect((await send(12, null)).conflicts).toHaveLength(1);
+      });
+
+      it("accept a repeat of a save whose reply was lost", async () => {
+        await send(12, 10);
+        expect(await send(12, 10)).toEqual({ saved: 1, conflicts: [] });
+      });
+
+      it("can clear a score", async () => {
+        await send(null, 10);
+        expect(await stored()).toBeUndefined();
+        await send(10);
+      });
+    });
+
+    it("gives a teacher all their own gradebooks for the term, and nobody else's", async () => {
+      const assignment = await prisma.subjectAssignment.findFirst({ where: { schoolId, classId, subjectId, academicYearId } })
+        ?? await prisma.subjectAssignment.create({ data: { schoolId, classId, subjectId, academicYearId, staffId } });
+      const asStaff = (identityId: string) => asA(() => scores.getMyGradebooks({ id: "u", schoolId, identityType: "STAFF", identityId }));
+      const mine = await asStaff(assignment.staffId);
+      const book = mine.find((b) => b.classId === classId && b.subjectId === subjectId)!;
+      expect(book.termId).toBe(termId);
+      expect(book.gradebook.students).toHaveLength(2);
+      expect(await asStaff("someone-else")).toEqual([]);
+    });
+
     it("rejects a value greater than the assessment type's maxScore", async () => {
       const ca1 = (await asA(() => types.list())).find((x) => x.name === "CA1")!.id;
       await expect(

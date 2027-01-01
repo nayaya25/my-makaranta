@@ -2,7 +2,8 @@
 const PAGES = "mm-shell-v2";
 const CODE = "mm-code-v1";
 const SHELL = ["/login", "/manifest.webmanifest", "/icon.svg"];
-const REGISTER_PAGE = "/attendance";
+// Pages that work offline, in the order an offline launch prefers them.
+const OFFLINE_PAGES = ["/attendance", "/gradebook"];
 const SLOW_NETWORK_MS = 6000;
 
 self.addEventListener("install", (event) => {
@@ -30,9 +31,11 @@ async function savedPage(request) {
   const pages = await caches.open(PAGES);
   const exact = await pages.match(request, { ignoreSearch: true });
   if (exact) return exact;
-  // Launching from the home-screen icon lands here: send the teacher to the saved register.
-  const isRegister = new URL(request.url).pathname === REGISTER_PAGE;
-  if (!isRegister && (await pages.match(REGISTER_PAGE))) return Response.redirect(REGISTER_PAGE);
+  // Launching from the home-screen icon lands here: send the teacher to a page that works offline.
+  const asked = new URL(request.url).pathname;
+  for (const page of OFFLINE_PAGES) {
+    if (page !== asked && (await pages.match(page))) return Response.redirect(page);
+  }
   return pages.match("/login");
 }
 
@@ -86,10 +89,13 @@ async function savePageWithCode(url) {
   for (const r of await code.keys()) if (!inUse.has(r.url)) await code.delete(r);
 }
 
+// One at a time: saving a page drops code no saved page uses, which could be code for the next one.
+let saving = Promise.resolve();
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SAVE_PAGE" && event.data.url === REGISTER_PAGE) {
-    event.waitUntil(savePageWithCode(REGISTER_PAGE).catch(() => {}));
-  }
+  const { type, url } = event.data ?? {};
+  if (type !== "SAVE_PAGE" || !OFFLINE_PAGES.includes(url)) return;
+  saving = saving.then(() => savePageWithCode(url)).catch(() => {});
+  event.waitUntil(saving);
 });
 
 self.addEventListener("fetch", (event) => {

@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@mymakaranta/ui";
 import { session } from "@/lib/auth";
-import { clearRosterCache } from "@/lib/offline/roster-cache";
+import { clearReads } from "@/lib/offline/reads";
 import { api, type MeContext } from "@/lib/api";
 import { brandStyle } from "@/lib/tenant";
 import {
@@ -103,7 +103,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   async function signOut() {
     setSigningOut(true);
     session.clear();
-    await clearRosterCache();
+    await clearReads();
     router.replace("/login");
   }
 
